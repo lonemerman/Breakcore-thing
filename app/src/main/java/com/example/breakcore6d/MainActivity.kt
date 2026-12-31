@@ -8,59 +8,36 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.example.breakcore6d.ui.Breakcore6DPerformanceScreen
-import kotlinx.coroutines.delay
+import com.example.breakcore6d.ui.SequencerScreen
 
 class MainActivity : ComponentActivity() {
 
-    private val native = NativeAudio()
+    private val seq = SeqNative()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                BreakcoreApp(native)
+                BreakcoreApp(seq)
             }
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        native.startEngine()     // no-op if the stream already exists
-    }
-
     override fun onStop() {
-        native.stopEngine()
+        seq.stopSeq()
         super.onStop()
     }
 }
 
 @Composable
-private fun BreakcoreApp(native: NativeAudio) {
+private fun BreakcoreApp(seq: SeqNative) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("ready") }
-    var bpm by remember { mutableFloatStateOf(120f) }
-    var peaks by remember { mutableStateOf(FloatArray(0)) }
-    var starts by remember { mutableStateOf(FloatArray(0)) }
-
-    // The break's waveform and slice grid are fetched until they exist. A new WAV
-    // clears them, so this refills them.
-    LaunchedEffect(Unit) {
-        while (true) {
-            if (peaks.isEmpty()) {
-                peaks = native.getWaveformPeaks(256)
-                starts = native.getSliceStarts()
-            }
-            delay(250L)
-        }
-    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -69,28 +46,17 @@ private fun BreakcoreApp(native: NativeAudio) {
             status = "could not read file"
             return@rememberLauncherForActivityResult
         }
-        val ok = native.loadWavBytes(bytes, 1.35f)
-        if (ok) {
-            status = "loaded ${uri.lastPathSegment ?: "file"}"
-            peaks = FloatArray(0)
-            starts = FloatArray(0)
+        status = if (seq.loadWavBytes(bytes)) {
+            "loaded ${uri.lastPathSegment ?: "file"}"
         } else {
-            status = "not a supported WAV (PCM 8/16/24/32 or float)"
+            "not a supported WAV (PCM 8/16/24/32 or float)"
         }
     }
 
-    Breakcore6DPerformanceScreen(
-        waveformPeaks = peaks,
-        sliceStartNorms = starts,
-        bpm = bpm,
-        onBpmChange = { bpm = it; native.setBpm(it) },
-        pollTelemetry = { native.pollTelemetry(it) },
-        onManualVectorTouch = { mx, my, mz, dt -> native.pushMagnetometer(mx, my, mz, dt) },
-        onToggleChaosMode = { native.setChaosMode(it) },
-        onToggleSynth = { native.setSynthEnabled(it) },
-        onCycleMeter = { native.setMeter(it) },
-        onLoadWavClick = { picker.launch(arrayOf("audio/*")) },
-        onExportBounceClick = { status = "export is not implemented yet" },
-        statusMessage = status
+    SequencerScreen(
+        native = seq,
+        status = status,
+        onStatus = { status = it },
+        onLoadWav = { picker.launch(arrayOf("audio/*")) }
     )
 }
