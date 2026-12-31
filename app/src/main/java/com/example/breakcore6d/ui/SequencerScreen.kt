@@ -80,6 +80,15 @@ fun SequencerScreen(native: SeqNative, status: String, onStatus: (String) -> Uni
 
     // Poll the native state for the grid, step highlight and meters
     LaunchedEffect(Unit) {
+        // Send every screen default to the engine once, so the sound matches the sliders
+        native.setParam(0, bpm); native.setParam(1, grainMs); native.setParam(2, chaos)
+        native.setParam(3, ghost); native.setParam(4, revProb); native.setParam(5, pitch)
+        native.setParam(6, cascade); native.setParam(7, escalate); native.setParam(8, selfFeed)
+        native.setParam(9, stitch); native.setParam(10, latticeK); native.setParam(11, gain)
+        native.setParam(12, crush); native.setParam(13, drive)
+        native.setParam(14, if (roundPeaks) 1f else 0f); native.setParam(15, if (limiter) 1f else 0f)
+        native.setParam(16, engine.toFloat())
+        native.setEqualSlices(sliceCount)
         val state = FloatArray(3)
         while (true) {
             val buf = IntArray(130)
