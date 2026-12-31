@@ -257,7 +257,14 @@ public:
                 g.pos += g.rate;
                 if (g.pos >= g.len) g.on = false;
             }
-            float s = clampf(acc * 0.8f, -1.0f, 1.0f);
+            // Bus leveller: when several engines sum past 0.9, duck the whole bus
+            // (fast attack, slow release) instead of hard-clipping the sum.
+            float s = acc * 0.8f;
+            const float ba = std::fabs(s);
+            busEnv_ = ba > busEnv_ ? ba : busEnv_ * 0.9995f;
+            const float bt = busEnv_ > 0.9f ? 0.9f / busEnv_ : 1.0f;
+            busGr_ += (bt - busGr_) * (bt < busGr_ ? 0.2f : 0.0002f);
+            s = clampf(s * busGr_, -1.0f, 1.0f);
             s = destroy(s * gain_);
             out[i] = s;
             ++sc_;
@@ -502,6 +509,7 @@ private:
     float chaosVal_ = 0.0f;
     int holdCnt_ = 0;
     float holdVal_ = 0.0f;
+    float busEnv_ = 0.0f, busGr_ = 1.0f;
     float env_ = 0.0f, gr_ = 1.0f;
 };
 
